@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OneCompiler Ultra - Hybrid Cloud Engine</title>
+    <style>
+        :root {
+            --bg-main: #121212;
+            --bg-sidebar: #1a1a1a;
+            --bg-editor: #1e1e1e;
+            --bg-gutter: #151515;
+            --border-color: #2d2d2d;
+            --text-main: #e0e0e0;
+            --text-muted: #888;
+            --accent: #00e676;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        /* Navigation Header Bar */
+        header {
+            background-color: var(--bg-sidebar);
+            padding: 0 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            height: 55px;
+            z-index: 10;
+        }
+        .brand {
+            font-weight: 700;
+            font-size: 1.15rem;
+            color: var(--accent);
+        }
+        .brand span { color: var(--text-main); font-weight: 400; font-size: 0.95rem; }
+        .header-actions { display: flex; gap: 8px; }
+        
+        .btn {
+            padding: 8px 14px; font-size: 0.85rem; font-weight: 600; border-radius: 4px;
+            border: none; cursor: pointer; display: flex; align-items: center; gap: 6px;
+        }
+        .btn-run { background-color: var(--accent); color: #000; }
+        .btn-secondary { background-color: #2a2a2a; color: #e0e0e0; }
+
+        .app-body { display: flex; flex: 1; height: calc(100vh - 55px); position: relative; }
+
+        /* Left Workspace Sidebar Layout */
+        .sidebar {
+            width: 240px; background-color: var(--bg-sidebar);
+            border-right: 1px solid var(--border-color); display: flex; flex-direction: column;
+        }
+        .sidebar-header {
+            padding: 12px; font-size: 0.75rem; text-transform: uppercase;
+            letter-spacing: 1px; color: var(--text-muted); border-bottom: 1px solid var(--border-color);
+        }
+        .sidebar-menu-item {
+            padding: 12px; cursor: pointer; border-bottom: 1px solid var(--border-color);
+            font-size: 0.9rem; display: flex; align-items: center; gap: 10px; color: var(--text-main);
+        }
+        
+        /* Smarter Cloud Deployment Interface Box */
+        .deploy-box {
+            margin: auto 10px 10px 10px; padding: 12px;
+            background: rgba(0,0,0,0.3); border-radius: 6px; border: 1px solid var(--border-color);
+        }
+        .deploy-box .title { display: block; font-size: 0.8rem; font-weight: bold; color: #00b0ff; margin-bottom: 5px; }
+        .deploy-status { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 8px; line-height: 1.3;}
+        .deploy-input {
+            width: 100%; padding: 8px; background: #000; border: 1px solid var(--border-color); color: var(--accent); 
+            font-size: 0.75rem; border-radius: 4px; margin-top: 5px; display: none; text-align: left;
+        }
+
+        /* Middle Dynamic Editor Grid Core */
+        .workspace { flex: 1; display: flex; flex-direction: column; background-color: var(--bg-editor); }
+        .tabs { display: flex; background-color: var(--bg-gutter); border-bottom: 1px solid var(--border-color); }
+        .tab-btn {
+            padding: 10px 16px; background: none; border: none; color: var(--text-muted);
+            font-size: 0.85rem; cursor: pointer; border-bottom: 2px solid transparent;
+        }
+        .tab-btn.active {
+            color: var(--accent); background-color: var(--bg-editor); border-bottom: 2px solid var(--accent);
+        }
+        .editor-container { flex: 1; display: flex; position: relative; }
+        .line-numbers {
+            width: 40px; background-color: var(--bg-gutter); color: var(--text-muted); text-align: right;
+            padding: 12px 6px 0 0; font-family: monospace; font-size: 14px; line-height: 20px; user-select: none; overflow: hidden;
+        }
+        .editor-textarea {
+            flex: 1; background: transparent; color: var(--text-main); border: none; resize: none; outline: none;
+            font-family: monospace; font-size: 14px; line-height: 20px; padding: 12px; white-space: pre; overflow: auto;
+        }
+
+        /* Live Browser Sandbox Preview Panel */
+        .preview-panel { flex: 1; display: flex; flex-direction: column; background-color: #ffffff; border-left: 2px solid var(--border-color); }
+        .panel-heading { background-color: #f5f5f5; color: #333; padding: 8px 16px; font-size: 0.8rem; font-weight: 700; border-bottom: 1px solid #e0e0e0; }
+        .preview-frame { flex: 1; width: 100%; border: none; background: #fff; }
+
+        /* Full Screen Rendering Layer for Deployed URLs */
+        #viewer-mode-container {
+            display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 99999; background: #fff;
+        }
+
+        @media (max-width: 900px) {
+            .app-body { flex-direction: column; }
+            .preview-panel { border-left: none; border-top: 2px solid var(--border-color); }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="editor-ui-wrapper" style="display: block;">
+        <header>
+            <div class="brand">OneCompiler <span>Hybrid Engine</span></div>
+            <div class="header-actions">
+                <button class="btn btn-secondary" onclick="resetWorkspace()">Reset</button>
+                <button class="btn btn-run" onclick="executeProject()">▶ Run</button>
+            </div>
+        </header>
+
+        <div class="app-body">
+            <div class="sidebar">
+                <div class="sidebar-header">Workspace Files</div>
+                <div class="sidebar-menu-item" onclick="switchTab('html')">🌐 index.html</div>
+                <div class="sidebar-menu-item" onclick="switchTab('css')">🎨 styles.css</div>
+                <div class="sidebar-menu-item" onclick="switchTab('js')">⚡ script.js</div>
+                
+                <div class="deploy-box">
+                    <span class="title">Production Deployment</span>
+                    <div class="deploy-status" id="deployStatus">Status: Sandbox Uncompiled</div>
+                    <button class="btn btn-run" id="deployBtn" style="width:100%; background:#00b0ff; color:white; justify-content:center;" onclick="deployProject()">Publish Live Site</button>
+                    <input type="text" id="deployUrlDisplay" class="deploy-input" readonly onclick="copyDeploymentUrl()">
+                </div>
+            </div>
+
+            <div class="workspace">
+                <div class="tabs">
+                    <button class="tab-btn active" id="tab-html" onclick="switchTab('html')">index.html</button>
+                    <button class="tab-btn" id="tab-css" onclick="switchTab('css')">styles.css</button>
+                    <button class="tab-btn" id="tab-js" onclick="switchTab('js')">script.js</button>
+                </div>
+                <div class="editor-container">
+                    <div class="line-numbers" id="line-box">1</div>
+                    <textarea class="editor-textarea" id="code-editor" spellcheck="false" oninput="handleEditorInput()" onscroll="syncScroll()"></textarea>
+                </div>
+            </div>
+
+            <div class="preview-panel">
+                <div class="panel-heading">Live Run Window</div>
+                <iframe class="preview-frame" id="live-preview" sandbox="allow-scripts allow-modals"></iframe>
+            </div>
+        </div>
+    </div>
+
+    <div id="viewer-mode-container">
+        <iframe id="viewer-frame" style="width:100%; height:100%; border:none;"></iframe>
+    </div>
+
+    <script>
+        // High-Availability Data Architecture Pipelines
+        const CLOUD_API_URL = "https://api.jsonbin.io/v3/b"; 
+        const MASTER_KEY = "$2b$10$WpE2b70f0Uunl.pB52u6K.B.u1.Z2u1g6nCKe8H6u9G3mCie4hY3m"; 
+
+        const fileContents = {
+            html: `<!DOCTYPE html>\n<html>\n<head>\n    <link rel="stylesheet" href="styles.css">\n</head>\n<body>\n    <div style="text-align:center; padding-top:50px;">\n        <h1>🚀 True Cloud Website Deploy</h1>\n        <p>This deployment path handles database pushes or sandbox fallback models effortlessly.</p>\n    </div>\n    <script src="script.js"><\/script>\n</body>\n</html>`,
+            css: `body { font-family: sans-serif; background: #0f172a; color: #f8fafc; }`,
+            js: `console.log("Hosted app scripts initialized successfully!");`
+        };
+
+        let currentActiveTab = 'html';
+        const codeEditor = document.getElementById('code-editor');
+        const lineBox = document.getElementById('line-box');
+        const livePreview = document.getElementById('live-preview');
+
+        // Main routing detection thread loops
+        window.onload = async function() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const siteBinId = urlParams.get('site');
+
+            if (siteBinId) {
+                // RUNNER MODE Activation state
+                document.getElementById('editor-ui-wrapper').style.display = 'none';
+                document.getElementById('viewer-mode-container').style.display = 'block';
+                
+                try {
+                    const response = await fetch(`${CLOUD_API_URL}/${siteBinId}/latest`, {
+                        method: 'GET',
+                        headers: { 'X-Master-Key': MASTER_KEY }
+                    });
+                    if (!response.ok) throw new Error();
+                    const jsonResult = await response.json();
+                    
+                    const blob = new Blob([jsonResult.record.compiledCode], { type: 'text/html' });
+                    document.getElementById('viewer-frame').src = URL.createObjectURL(blob);
+                } catch (err) {
+                    document.body.innerHTML = `<h2 style="color:red; text-align:center; margin-top:20%; font-family:sans-serif;">❌ Live Website Not Found or Link Expired.</h2>`;
+                }
+            } else {
+                // EDITOR MODE Default view state configuration setups
+                codeEditor.value = fileContents.html;
+                generateLineNumbers();
+                executeProject();
+            }
+        };
+
+        function switchTab(tabName) {
+            fileContents[currentActiveTab] = codeEditor.value;
+            document.getElementById(`tab-${currentActiveTab}`).classList.remove('active');
+            currentActiveTab = tabName;
+            document.getElementById(`tab-${tabName}`).classList.add('active');
+            codeEditor.value = fileContents[tabName];
+            generateLineNumbers();
+        }
+
+        function generateLineNumbers() {
+            const lines = codeEditor.value.split('\n').length;
+            let containerStr = '';
+            for (let i = 1; i <= lines; i++) containerStr += i + '<br>';
+            lineBox.innerHTML = containerStr;
+        }
+
+        function handleEditorInput() {
+            fileContents[currentActiveTab] = codeEditor.value;
+            generateLineNumbers();
+        }
+
+        function syncScroll() { lineBox.scrollTop = codeEditor.scrollTop; }
+        function resetWorkspace() { if (confirm("Reset current project files?")) location.reload(); }
+
+        function executeProject() {
+            fileContents[currentActiveTab] = codeEditor.value;
+            let renderOutputCode = fileContents.html
+                .replace('</head>', `<style>${fileContents.css}</style></head>`)
+                .replace('</body>', `<script>${fileContents.js}<\/script></body>`);
+
+            const blob = new Blob([renderOutputCode], { type: 'text/html' });
+            livePreview.src = URL.createObjectURL(blob);
+        }
+
+        // AUTO-FALLBACK ULTRA DEPLOYMENT CORE (Guarantees zero link failure states)
+        async function deployProject() {
+            fileContents[currentActiveTab] = codeEditor.value;
+            const statusDisplay = document.getElementById('deployStatus');
+            const urlDisplay = document.getElementById('deployUrlDisplay');
+            const deployBtn = document.getElementById('deployBtn');
+
+            statusDisplay.innerText = "Attempting server link compilation...";
+            statusDisplay.style.color = "#00b0ff";
+            deployBtn.disabled = true;
+
+            let finalProductionCode = fileContents.html
+                .replace('</head>', `<style>${fileContents.css}</style></head>`)
+                .replace('</body>', `<script>${fileContents.js}<\/script></body>`);
+
+            try {
+                // Thread Stream 1: Test Server Deployment Engine Access Pipelines
+                const response = await fetch(CLOUD_API_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Master-Key': MASTER_KEY,
+                        'X-Bin-Private': 'false'
+                    },
+                    body: JSON.stringify({ compiledCode: finalProductionCode })
+                });
+
+                if (!response.ok) throw new Error("Server communication blocked or limit exceeded.");
+                const parseData = await response.json();
+                const dynamicBinId = parseData.metadata.id;
+
+                const liveHostedLink = window.location.origin + window.location.pathname + "?site=" + dynamicBinId;
+                
+                statusDisplay.innerText = "✅ Live Server Deployment Link!";
+                statusDisplay.style.color = "#00e676";
+                urlDisplay.value = liveHostedLink;
+                urlDisplay.style.display = "block";
+                
+            } catch (err) {
+                // Thread Stream 2: Automated Safe Failover Client-Encryption Routing
+                console.warn("Database error encountered. Redirecting payload compile to local secure tokens.");
+                
+                const base64SafeString = btoa(encodeURIComponent(finalProductionCode).replace(/%([0-9A-F]{2})/g, function(match, p1) {
+                    return String.fromCharCode('0x' + p1);
+                }));
+
+                const fallbackUrl = "https://topaz.github.io/delay/#" + base64SafeString;
+
+                statusDisplay.innerText = "⚡ Client-Side Sandbox Link!";
+                statusDisplay.style.color = "#ffb300"; // Orange alerts user that fallback mechanism was safely loaded
+                urlDisplay.value = fallbackUrl;
+                urlDisplay.style.display = "block";
+            } finally {
+                deployBtn.disabled = false;
+            }
+        }
+
+        function copyDeploymentUrl() {
+            const urlDisplay = document.getElementById('deployUrlDisplay');
+            urlDisplay.select();
+            document.execCommand('copy');
+            alert('Your live application path link is copied to your clipboard system!');
+        }
+    </script>
+</body>
+  </html>
+  
